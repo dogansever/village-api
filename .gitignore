@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Private preview runtime configuration and generated release
+deploy/.env
+deploy/release/

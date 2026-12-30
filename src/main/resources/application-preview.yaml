@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${VILLAGE_DB_URL}
+    username: ${VILLAGE_DB_USER}
+    password: ${VILLAGE_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+  h2:
+    console:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+  sql:
+    init:
+      mode: never
+village:
+  jwt-secret: ${VILLAGE_JWT_SECRET}
+server:
+  tomcat:
+    threads:
+      max: 24
+      min-spare: 2
