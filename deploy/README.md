@@ -30,3 +30,9 @@ access the preview. The legacy Render database and checked-in development H2
 files are excluded from the new deployment. Game data persists in the Village
 PostgreSQL volume. A public DNS record, TLS route, production authentication,
 automated release and tested backup/restore are separate publication steps.
+
+On the shared Hetzner host, run `deploy/install-backup-integration.sh` as root
+to add the Village database and deployment configuration to the existing
+encrypted daily backup. It verifies the shared script before installing its
+change and skips Village when the preview database is stopped. The existing
+retention and encryption settings are retained.
