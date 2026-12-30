@@ -182,22 +182,7 @@ public class RoomController {
             @RequestHeader("Authorization") String token) {
 
         User user = userService.requireUser(token);
-        if (user == null)
-            throw new RuntimeException("Bilinmeyen kullanıcı");
-
-        Optional<Room> roomOpt = roomService.getRoom(id);
-        if (roomOpt.isEmpty()) return ResponseEntity.notFound().build();
-        Room room = roomOpt.get();
-
-        if (room.getJoinKey() != null && !room.getJoinKey().equals(key)) {
-            throw new RuntimeException("Geçersiz oda anahtarı");
-        }
-
-        if (room.getPlayers().stream().noneMatch(p -> p.getUser().getUsername().equals(user.getUsername())) && !roomPlayerService.canJoin(room))
-            throw new RuntimeException("Oda dolu veya oyun başladı");
-
-        roomPlayerService.addPlayerToRoom(room, user);
-
+        roomService.joinRoom(id, key, user);
         return ResponseEntity.ok("joined");
     }
 

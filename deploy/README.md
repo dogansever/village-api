@@ -59,3 +59,11 @@ recovery are rate-limited by original client IP and globally.
 The 4 GB shared host uses a 1 GB swap file for short memory spikes; keep the
 existing per-service memory limits and monitor available RAM. No additional
 public database or API port is exposed.
+
+Room QR invitations use a random capability in the URL fragment. Members can
+retrieve the invitation, and the owner can rotate it. The invite guest creation
+and room admission share a transaction and room lock. The regular join, phase
+and deletion paths use the same room lock. A full or active room accepts only
+existing members; new participants must wait for an available slot. Invitation
+API requests carry the capability in the body and have a separate shared-Wi-Fi
+rate limit.

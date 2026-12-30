@@ -92,6 +92,99 @@ class AuthIntegrationTest {
         assertThat(users.findByUsername(username).orElseThrow().getRecoveryFailures()).isEqualTo(5);
     }
 
+    @Test
+    void lockedRoomInviteAdmitsGuestsAndExistingUsersAndCanBeRotated() throws Exception {
+        String ownerName = name();
+        String owner = token(postAuth("guest", Map.of("username", ownerName), null, 200));
+        String roomId = room(owner, 5);
+        String invite = invite(roomId, owner, false);
+        assertThat(invite).hasSize(43);
+        assertThat(invite(roomId, owner, false)).isEqualTo(invite);
+        postJson("/api/invites/info", Map.of("token", invite), null, 200)
+                .andExpect(jsonPath("$.canJoin").value(true));
+
+        String guestName = name();
+        JsonNode joined = body(postJson("/api/invites/join", Map.of("token", invite, "username", guestName), null, 200));
+        String guestToken = joined.get("token").asText();
+        assertThat(joined.get("roomId").asText()).isEqualTo(roomId);
+        assertThat(joined.get("guest").asBoolean()).isTrue();
+
+        String registered = token(postAuth("register", Map.of("username", name(), "password", "first-password",
+                "recoveryHint", "Clue", "recoveryPassword", "secret-recovery"), null, 200));
+        mvc.perform(post("/api/rooms/" + roomId + "/join").header("Authorization", bearer(registered)))
+                .andExpect(status().isForbidden());
+        postJson("/api/invites/join", Map.of("token", invite), registered, 200)
+                .andExpect(jsonPath("$.guest").value(false)).andExpect(jsonPath("$.token").doesNotExist());
+        postJson("/api/invites/join", Map.of("token", invite), registered, 200);
+        mvc.perform(get("/api/rooms/" + roomId).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.players.length()").value(3))
+                .andExpect(jsonPath("$.inviteToken").doesNotExist()).andExpect(jsonPath("$.joinKey").doesNotExist());
+        postJson("/api/rooms/" + roomId + "/invite", Map.of("rotate", true), guestToken, 403);
+
+        String rotated = invite(roomId, owner, true);
+        assertThat(rotated).isNotEqualTo(invite);
+        postJson("/api/invites/info", Map.of("token", invite), null, 404);
+        String rejected = name();
+        postJson("/api/invites/join", Map.of("token", invite, "username", rejected), null, 404);
+        assertThat(users.findByUsername(rejected)).isEmpty();
+        for (int i = 0; i < 2; i++) postJson("/api/invites/join", Map.of("token", rotated, "username", name()), null, 200);
+        String excess = name();
+        postJson("/api/invites/join", Map.of("token", rotated, "username", excess), null, 409);
+        assertThat(users.findByUsername(excess)).isEmpty();
+        postJson("/api/rooms/" + roomId + "/phase", Map.of("phase", "start-game"), owner, 200);
+        postJson("/api/invites/join", Map.of("token", rotated), guestToken, 200);
+        postJson("/api/invites/join", Map.of("token", rotated, "username", name()), null, 409);
+        String upgraded = token(postAuth("upgrade", Map.of("password", "guest-password",
+                "recoveryHint", "Saved clue", "recoveryPassword", "guest-recovery"), guestToken, 200));
+        mvc.perform(get("/api/rooms/" + roomId).header("Authorization", bearer(upgraded))).andExpect(status().isOk());
+    }
+
+    @Test
+    void concurrentInviteJoinsNeverOverfillRoomOrLeaveRejectedGuest() throws Exception {
+        String owner = token(postAuth("guest", Map.of("username", name()), null, 200));
+        String roomId = room(owner, 5);
+        String invite = invite(roomId, owner, false);
+        for (int i = 0; i < 3; i++) postJson("/api/invites/join", Map.of("token", invite, "username", name()), null, 200);
+        String first = name();
+        String second = name();
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var tasks = java.util.List.<java.util.concurrent.Callable<Integer>>of(
+                    () -> joinStatus(invite, first), () -> joinStatus(invite, second));
+            var results = executor.invokeAll(tasks);
+            assertThat(java.util.List.of(results.get(0).get(), results.get(1).get())).containsExactlyInAnyOrder(200, 409);
+        } finally { executor.shutdownNow(); }
+        assertThat(java.util.List.of(users.findByUsername(first).isPresent(), users.findByUsername(second).isPresent()))
+                .containsExactlyInAnyOrder(true, false);
+        mvc.perform(get("/api/rooms/" + roomId).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.players.length()").value(5));
+    }
+
+    private int joinStatus(String invite, String name) throws Exception {
+        return mvc.perform(post("/api/invites/join").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("token", invite, "username", name))))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private String room(String token, int capacity) throws Exception {
+        return body(postJson("/api/rooms", Map.of("name", name(), "maxPlayers", capacity, "joinKey", "secret"), token, 200))
+                .get("id").asText();
+    }
+
+    private String invite(String roomId, String token, boolean rotate) throws Exception {
+        return body(postJson("/api/rooms/" + roomId + "/invite", Map.of("rotate", rotate), token, 200)).get("token").asText();
+    }
+
+    private JsonNode body(org.springframework.test.web.servlet.ResultActions result) throws Exception {
+        return json.readTree(result.andReturn().getResponse().getContentAsString());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions postJson(String path, Map<String, ?> body, String token, int expected) throws Exception {
+        var request = post(path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
+        if (token != null) request.header("Authorization", bearer(token));
+        return mvc.perform(request).andExpect(status().is(expected));
+    }
+
     private org.springframework.test.web.servlet.ResultActions postAuth(String path, Map<String, String> body, String token, int expected) throws Exception {
         var request = post("/api/auth/" + path).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body));

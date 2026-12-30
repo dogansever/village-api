@@ -63,6 +63,10 @@ public class Room {
     @JsonIgnore
     private String joinKey;
 
+    @JsonIgnore
+    @Column(length = 43, unique = true)
+    private String inviteToken;
+
     @JsonProperty("locked")
     public boolean isLocked() {
         return joinKey != null && !joinKey.isBlank();

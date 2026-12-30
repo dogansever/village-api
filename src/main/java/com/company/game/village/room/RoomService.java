@@ -7,6 +7,8 @@ import com.company.game.village.user.User;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -24,12 +26,13 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
     private final RoomPlayerRepository roomPlayerRepository;
+    private final RoomPlayerService roomPlayerService;
     private final GameEngineService gameEngineService;
     private final NightActionService nightService;
     private final DayVoteService dayVoteService;
 
     public void kickPlayer(UUID roomId, String adminUsername, String targetUsername) {
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.lockById(roomId)
                 .orElseThrow(() -> new RuntimeException("Oda bulunamadı"));
 
         if (!room.getOwner().getUsername().equals(adminUsername)) {
@@ -52,7 +55,7 @@ public class RoomService {
 
 
     public void deleteRoom(UUID roomId, User user) {
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.lockById(roomId)
                 .orElseThrow(() -> new RuntimeException("Oda bulunamadı"));
 
         if (!Optional.ofNullable(user.getIsAdmin()).orElse(false) && !room.getOwner().getUsername().equals(user.getUsername())) {
@@ -110,6 +113,14 @@ public class RoomService {
         return room;
     }
 
+    public void joinRoom(UUID id, String key, User user) {
+        Room room = roomRepository.lockById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Oda bulunamadı."));
+        if (room.getJoinKey() != null && !room.getJoinKey().equals(key))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Geçersiz oda anahtarı.");
+        roomPlayerService.join(room, user);
+    }
+
     public List<Room> getAllRooms() {
         return roomRepository.findAll();
     }
@@ -124,7 +135,7 @@ public class RoomService {
     }
 
     public Room changePhase(UUID roomId, String phase) {
-        Room room = roomRepository.findById(roomId).orElseThrow(
+        Room room = roomRepository.lockById(roomId).orElseThrow(
                 () -> new RuntimeException("Oda bulunamadı")
         );
 
@@ -365,7 +376,7 @@ public class RoomService {
     }
 
     public Room performAction(UUID roomId, String username, ActionRequest request) {
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.lockById(roomId)
                 .orElseThrow(() -> new RuntimeException("Oda bulunamadı"));
 
         RoomPlayer actor = roomPlayerRepository.findByRoomIdAndUserUsername(room.getId(), username)

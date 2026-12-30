@@ -4,6 +4,8 @@ package com.company.game.village.room;
 import com.company.game.village.user.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +19,19 @@ import static com.company.game.village.room.RoomPlayer.Role.VILLAGER;
 public class RoomPlayerService {
 
     private final RoomPlayerRepository repo;
+
+    // Callers hold the room's row lock throughout admission.
+    public RoomPlayer join(Room room, User user) {
+        Optional<RoomPlayer> existing = repo.findByRoomAndUser(room, user);
+        if (existing.isPresent()) return existing.get();
+        requireOpenSlot(room);
+        return addPlayerToRoom(room, user);
+    }
+
+    public void requireOpenSlot(Room room) {
+        if (!canJoin(room))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Oda dolu veya oyun başladı.");
+    }
 
     // kullanıcıyı odaya ekle
     public RoomPlayer addPlayerToRoom(Room room, User user) {

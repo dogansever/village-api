@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, failure) ->
                         response.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/error").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/invites/info", "/api/invites/join", "/error").permitAll()
                         .requestMatchers("/api/rooms/**").authenticated()
                         .anyRequest().denyAll()
                 )
