@@ -29,6 +29,11 @@ fi
     if text.count(anchor) != 1 or text.count(config_anchor) != 1:
         raise SystemExit('Unexpected shared backup script; inspect before updating.')
     text = text.replace(anchor, anchor + extension).replace(config_anchor, config_extension + config_anchor)
+if 'opt/village-preview/compose.public.yaml' not in text:
+    anchor = '    configs+=(opt/village-preview/.env opt/village-preview/compose.preview.yaml opt/village-preview/release-manifest.txt)\n'
+    if text.count(anchor) != 1:
+        raise SystemExit('Unexpected Village backup configuration; inspect before updating.')
+    text = text.replace(anchor, anchor + '    if [ -f /opt/village-preview/compose.public.yaml ]; then configs+=(opt/village-preview/compose.public.yaml); fi\n')
 destination.write_text(text)
 PY
 bash -n "$candidate"

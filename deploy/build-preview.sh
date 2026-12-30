@@ -15,7 +15,7 @@ cp "$api/deploy/Dockerfile.api" "$stage/release/api/Dockerfile"
 cp "$api/deploy/Dockerfile.ui" "$stage/release/ui/Dockerfile"
 cp "$api/deploy/nginx.conf" "$stage/release/ui/"
 cp -R "$ui/build" "$stage/release/ui/build"
-cp "$api/deploy/compose.preview.yaml" "$stage/"
+cp "$api/deploy/compose.preview.yaml" "$api/deploy/compose.public.yaml" "$stage/"
 printf 'api=%s\nui=%s\n' "$(git -C "$api" rev-parse HEAD)" "$(git -C "$ui" rev-parse HEAD)" > "$stage/release-manifest.txt"
 tar -czf "$artifact" -C "$stage" .
 printf 'Release: %s\n' "$artifact"

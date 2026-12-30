@@ -1,0 +1,10 @@
+services:
+  ui:
+    networks:
+      edge:
+        aliases:
+          - village-app
+networks:
+  edge:
+    external: true
+    name: korunight-live_default

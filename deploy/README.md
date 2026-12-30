@@ -5,8 +5,7 @@ with a user-defined hint and separately hashed recovery password. Registered
 users and guests receive random, server-revocable sessions remembered in the
 browser until logout or reset. Old username-only JWT sessions are no longer
 accepted. The legacy unauthenticated WebSocket and direct action routes are
-disabled; the current game UI uses authenticated HTTP polling. Keep the preview
-private until a separate production review and public DNS/TLS setup.
+disabled; the current game UI uses authenticated HTTP polling. Public access uses the separate Compose override, a Caddy TLS route, and rate-limited authentication at the trusted reverse proxy.
 
 Build both repositories locally. The server runs only the packaged API JAR and
 static React files, with a separate PostgreSQL database and memory limits.
@@ -31,11 +30,32 @@ docker compose -p village-preview --env-file .env -f compose.preview.yaml up -d 
 The only published port binds to 127.0.0.1 on the server. Use an SSH tunnel to
 access the preview. The legacy Render database and checked-in development H2
 files are excluded from the new deployment. Game data persists in the Village
-PostgreSQL volume. A public DNS record, TLS route, production authentication,
-automated release and tested backup/restore are separate publication steps.
+PostgreSQL volume. A public DNS record and TLS route are required for publication. Automated release and tested full restore remain separate operational steps.
 
 On the shared Hetzner host, run `deploy/install-backup-integration.sh` as root
 to add the Village database and deployment configuration to the existing
 encrypted daily backup. It verifies the shared script before installing its
 change and skips Village when the preview database is stopped. The existing
 retention and encryption settings are retained.
+
+
+## Public access on the shared host
+
+After the DNS A record for village.korunight.com points to the Hetzner server,
+apply the public override with the existing preview database and secrets:
+
+```sh
+docker compose -p village-preview --env-file .env -f compose.preview.yaml -f compose.public.yaml up -d --build ui
+```
+
+The UI joins the shared Caddy network with alias village-app. The API and
+database remain on the internal network; the local port remains bound to
+127.0.0.1 for authenticated SSH diagnostics. Caddy terminates HTTPS and sends
+requests to village-app:80. Nginx trusts the verified shared network CIDR
+172.19.0.0/16 for Caddy's forwarded IP. Update that CIDR if the network is
+recreated with a different range. Login, registration, guest creation and
+recovery are rate-limited by original client IP and globally.
+
+The 4 GB shared host uses a 1 GB swap file for short memory spikes; keep the
+existing per-service memory limits and monitor available RAM. No additional
+public database or API port is exposed.
