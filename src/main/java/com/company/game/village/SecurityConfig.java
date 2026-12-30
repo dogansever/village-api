@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
@@ -42,6 +43,7 @@ public class SecurityConfig {
                         response.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/api/invites/info", "/api/invites/join", "/error").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("SUPERADMIN")
                         .requestMatchers("/api/rooms/**").authenticated()
                         .anyRequest().denyAll()
                 )
@@ -53,7 +55,8 @@ public class SecurityConfig {
                         if (header != null && header.startsWith("Bearer ")) {
                             var user = users.getUserFromToken(header);
                             if (user != null) SecurityContextHolder.getContext().setAuthentication(
-                                    new UsernamePasswordAuthenticationToken(user.getUsername(), null, List.of()));
+                                    new UsernamePasswordAuthenticationToken(user.getUsername(), null, user.isSuperAdminAccount()
+                                            ? List.of(new SimpleGrantedAuthority("ROLE_SUPERADMIN")) : List.of()));
                         }
                         chain.doFilter(request, response);
                     }

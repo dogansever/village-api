@@ -4,6 +4,7 @@ import com.company.game.village.day.DayVoteService;
 import com.company.game.village.game.GameEngineService;
 import com.company.game.village.night.NightActionService;
 import com.company.game.village.user.User;
+import com.company.game.village.user.UserService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import static com.company.game.village.room.RoomPlayer.Role.*;
 public class RoomService {
 
     private final RoomRepository roomRepository;
+    private final UserService userService;
     private final RoomPlayerRepository roomPlayerRepository;
     private final RoomPlayerService roomPlayerService;
     private final GameEngineService gameEngineService;
@@ -74,6 +76,7 @@ public class RoomService {
      * Yeni bir oda oluşturur ve oda sahibini odaya ekler.
      */
     public Room createRoom(String name, int maxPlayers, String joinKey, User owner) {
+        owner = userService.lockActiveUser(owner.getId());
         List<Room> ownerRooms = roomRepository.findByOwner(owner);
         if (!ownerRooms.isEmpty() && !Optional.ofNullable(owner.getIsAdmin()).orElse(false)) {
             throw new RuntimeException("Zaten bir odanız var. Yeni bir oda oluşturmak için mevcut odanızı silin.");

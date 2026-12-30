@@ -160,6 +160,54 @@ class AuthIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.players.length()").value(5));
     }
 
+    @Test
+    void superadminManagementRequiresPersistedRoleAndPreservesGameRules() throws Exception {
+        String adminName=name();
+        String admin=token(postAuth("register",Map.of("username",adminName,"password","admin-password",
+                "recoveryHint","Admin clue","recoveryPassword","admin-recovery"),null,200));
+        String playerName=name();
+        String player=token(postAuth("register",Map.of("username",playerName,"password","player-password",
+                "recoveryHint","Player clue","recoveryPassword","player-recovery","superAdmin",true),null,200));
+        UUID playerId=users.findByUsername(playerName).orElseThrow().getId();
+        String guest=token(postAuth("guest",Map.of("username",name()),null,200));
+        mvc.perform(get("/api/admin/overview")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/overview").header("Authorization",bearer(player))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/overview").header("Authorization",bearer(guest))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auth/me").header("Authorization",bearer(player)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.superAdmin").value(false));
+        var account=users.findByUsername(adminName).orElseThrow();
+        account.setSuperAdmin(true);
+        users.saveAndFlush(account);
+        mvc.perform(get("/api/auth/me").header("Authorization",bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.superAdmin").value(true));
+        String playerRoom=room(player,5);
+        mvc.perform(get("/api/admin/overview").header("Authorization",bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.players").isArray()).andExpect(jsonPath("$.rooms").isArray())
+                .andExpect(jsonPath("$.rooms[*].inviteToken").doesNotExist())
+                .andExpect(jsonPath("$.rooms[*].joinKey").doesNotExist());
+        mvc.perform(get("/api/rooms/"+playerRoom).header("Authorization",bearer(admin))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/rooms/"+playerRoom).header("Authorization",bearer(player))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/users/"+playerId).header("Authorization",bearer(admin))).andExpect(status().isConflict());
+        mvc.perform(delete("/api/admin/users/"+account.getId()).header("Authorization",bearer(admin))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/rooms/"+playerRoom).header("Authorization",bearer(admin))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/rooms/"+playerRoom).header("Authorization",bearer(player))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/admin/users/"+playerId+"/revoke-sessions").header("Authorization",bearer(admin))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").header("Authorization",bearer(player))).andExpect(status().isUnauthorized());
+        String second=token(postAuth("login",Map.of("username",playerName,"password","player-password"),null,200));
+        mvc.perform(delete("/api/admin/users/"+playerId).header("Authorization",bearer(admin))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").header("Authorization",bearer(second))).andExpect(status().isUnauthorized());
+        postAuth("login",Map.of("username",playerName,"password","player-password"),null,401);
+        var removed=users.findById(playerId).orElseThrow();
+        assertThat(removed.getDeletedAt()).isNotNull();
+        assertThat(removed.getPassword()).isNull();
+        assertThat(removed.getRecoveryHash()).isNull();
+        assertThat(removed.getUsername()).isNotEqualTo(playerName);
+        assertThat(users.findByUsername(playerName)).isEmpty();
+        String adminRoom=room(admin,5);
+        postJson("/api/rooms",Map.of("name",name(),"maxPlayers",5),admin,400);
+        mvc.perform(delete("/api/admin/rooms/"+adminRoom).header("Authorization",bearer(admin))).andExpect(status().isNoContent());
+    }
+
     private int joinStatus(String invite, String name) throws Exception {
         return mvc.perform(post("/api/invites/join").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("token", invite, "username", name))))
@@ -185,7 +233,7 @@ class AuthIntegrationTest {
         return mvc.perform(request).andExpect(status().is(expected));
     }
 
-    private org.springframework.test.web.servlet.ResultActions postAuth(String path, Map<String, String> body, String token, int expected) throws Exception {
+    private org.springframework.test.web.servlet.ResultActions postAuth(String path, Map<String, ?> body, String token, int expected) throws Exception {
         var request = post("/api/auth/" + path).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body));
         if (token != null) request.header("Authorization", bearer(token));

@@ -67,3 +67,15 @@ and deletion paths use the same room lock. A full or active room accepts only
 existing members; new participants must wait for an available slot. Invitation
 API requests carry the capability in the body and have a separate shared-Wi-Fi
 rate limit.
+
+
+## Superadmin
+
+Superadmin authority is stored on the existing registered account, independent
+of a person's chosen username and ordinary game ownership. Account registration
+and guest creation never grant the role. The management console lists account
+and room summaries, closes rooms, revokes other users' sessions, and removes
+accounts after they have left visible rooms. Removed accounts are anonymized,
+their credentials erased and sessions revoked; historical game references
+remain intact. The superadmin cannot remove or revoke their own account here.
+Only a trusted database operator may provision the initial superadmin.

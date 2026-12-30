@@ -41,6 +41,16 @@ public class User {
     private Boolean guest;
     private String avatarUrl;
     private Boolean isAdmin;
+    @JsonIgnore
+    private Boolean superAdmin;
+    @JsonIgnore
+    private Instant deletedAt;
+
+    @JsonIgnore
+    public boolean isSuperAdminAccount() {
+        return Boolean.TRUE.equals(superAdmin) && !Boolean.TRUE.equals(guest)
+                && password != null && recoveryHash != null && deletedAt == null;
+    }
     private Integer wins;
     private Integer evils;
     private Integer plays;

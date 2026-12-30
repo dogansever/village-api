@@ -35,6 +35,7 @@ public class UserService {
         User user = new User();
         user.setUsername(name);
         user.setIsAdmin(false);
+        user.setSuperAdmin(false);
         configureAccount(user, password, hint, recoveryPassword);
         return issue(userRepository.saveAndFlush(user));
     }
@@ -45,6 +46,7 @@ public class UserService {
         User user = new User();
         user.setUsername(name);
         user.setIsAdmin(false);
+        user.setSuperAdmin(false);
         user.setGuest(true);
         // Guest identity is bound to its random session token, never its display name.
         return issue(userRepository.saveAndFlush(user));
@@ -54,7 +56,7 @@ public class UserService {
     public AuthResult login(String username, String password) {
         String name = validateName(username);
         User user = userRepository.lockByUsername(name).orElseThrow(UserService::invalidLogin);
-        if (Boolean.TRUE.equals(user.getGuest()) || user.getRecoveryHash() == null || user.getPassword() == null)
+        if (user.getDeletedAt() != null || Boolean.TRUE.equals(user.getGuest()) || user.getRecoveryHash() == null || user.getPassword() == null)
             throw invalidLogin();
         Instant now = Instant.now();
         if (isBlocked(user.getLoginBlockedUntil(), now)) throw locked();
@@ -76,7 +78,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public String recoveryHint(String username) {
         User user = userRepository.findByUsername(validateName(username))
-                .filter(value -> !Boolean.TRUE.equals(value.getGuest()) && value.getRecoveryHash() != null)
+                .filter(value -> value.getDeletedAt() == null && !Boolean.TRUE.equals(value.getGuest()) && value.getRecoveryHash() != null)
                 .orElseThrow(() -> failure(HttpStatus.NOT_FOUND, "Kurtarma ipucu bulunamadı."));
         return user.getRecoveryHint();
     }
@@ -86,7 +88,7 @@ public class UserService {
         String name = validateName(username);
         validateSecret(newPassword, "Yeni parola");
         User user = userRepository.lockByUsername(name)
-                .filter(value -> !Boolean.TRUE.equals(value.getGuest()) && value.getRecoveryHash() != null)
+                .filter(value -> value.getDeletedAt() == null && !Boolean.TRUE.equals(value.getGuest()) && value.getRecoveryHash() != null)
                 .orElseThrow(UserService::invalidRecovery);
         Instant now = Instant.now();
         if (isBlocked(user.getRecoveryBlockedUntil(), now)) throw locked();
@@ -114,7 +116,7 @@ public class UserService {
     public AuthResult upgrade(String token, String password, String hint, String recoveryPassword) {
         validateCredentials(password, hint, recoveryPassword);
         User current = requireUser(token);
-        User user = userRepository.lockById(current.getId()).orElseThrow(UserService::unauthorized);
+        User user = lockActiveUser(current.getId());
         if (!Boolean.TRUE.equals(user.getGuest()))
             throw failure(HttpStatus.CONFLICT, "Bu hesap zaten kayıtlı.");
         configureAccount(user, password, hint, recoveryPassword);
@@ -125,13 +127,25 @@ public class UserService {
     @Transactional(readOnly = true)
     public User getUserFromToken(String tokenHeader) {
         String digest = tokenDigest(tokenHeader);
-        return digest == null ? null : sessions.findUser(digest).orElse(null);
+        return digest == null ? null : sessions.findUser(digest).filter(user -> user.getDeletedAt() == null).orElse(null);
     }
 
     public User requireUser(String token) {
         User user = getUserFromToken(token);
         if (user == null) throw unauthorized();
         return user;
+    }
+
+    public User requireSuperAdmin(String token) {
+        User user = requireUser(token);
+        if (!user.isSuperAdminAccount())
+            throw failure(HttpStatus.FORBIDDEN, "Bu işlem için süper yönetici yetkisi gerekiyor.");
+        return user;
+    }
+
+    public User lockActiveUser(UUID id) {
+        return userRepository.lockById(id).filter(user -> user.getDeletedAt() == null)
+                .orElseThrow(UserService::unauthorized);
     }
 
     public void logout(String token) {
@@ -151,7 +165,7 @@ public class UserService {
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         sessions.save(new AuthSession(tokenDigest(token), user, Instant.now()));
-        return new AuthResult(token, user.getUsername(), Boolean.TRUE.equals(user.getGuest()));
+        return new AuthResult(token, user.getUsername(), Boolean.TRUE.equals(user.getGuest()), user.isSuperAdminAccount());
     }
 
     private void ensureAvailable(String username) {
@@ -210,5 +224,5 @@ public class UserService {
     private static ResponseStatusException unauthorized() { return failure(HttpStatus.UNAUTHORIZED, "Oturum bulunamadı."); }
     private static ResponseStatusException failure(HttpStatus status, String message) { return new ResponseStatusException(status, message); }
 
-    public record AuthResult(String token, String username, boolean guest) {}
+    public record AuthResult(String token, String username, boolean guest, boolean superAdmin) {}
 }

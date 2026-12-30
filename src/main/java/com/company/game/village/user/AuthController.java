@@ -46,7 +46,7 @@ public class AuthController {
     @GetMapping("/me")
     public Map<String, Object> me(@RequestHeader(value = "Authorization", required = false) String token) {
         User user = userService.requireUser(token);
-        return Map.of("username", user.getUsername(), "guest", Boolean.TRUE.equals(user.getGuest()));
+        return Map.of("username", user.getUsername(), "guest", Boolean.TRUE.equals(user.getGuest()), "superAdmin", user.isSuperAdminAccount());
     }
 
     @PostMapping("/logout")

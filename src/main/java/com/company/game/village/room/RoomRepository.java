@@ -12,6 +12,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface RoomRepository extends JpaRepository<Room, UUID> {
+    @Query("select distinct r.id from Room r left join r.players p where r.owner.id = :id or p.user.id = :id")
+    List<UUID> findRoomsForUser(@Param("id") UUID userId);
+
     Optional<Room> findByName(String name);
 
     List<Room> findByOwner(User owner);

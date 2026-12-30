@@ -2,6 +2,7 @@ package com.company.game.village.room;
 
 
 import com.company.game.village.user.User;
+import com.company.game.village.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
@@ -19,9 +20,11 @@ import static com.company.game.village.room.RoomPlayer.Role.VILLAGER;
 public class RoomPlayerService {
 
     private final RoomPlayerRepository repo;
+    private final UserService users;
 
     // Callers hold the room's row lock throughout admission.
     public RoomPlayer join(Room room, User user) {
+        user = users.lockActiveUser(user.getId());
         Optional<RoomPlayer> existing = repo.findByRoomAndUser(room, user);
         if (existing.isPresent()) return existing.get();
         requireOpenSlot(room);
