@@ -1,9 +1,12 @@
 # Village private preview
 
-The existing username-only login is intentionally preserved for private testing.
-It does not prove account ownership. Do not publish this preview to the public
-Internet until account authentication, room authorization, and WebSocket
-authorization have been addressed.
+The preview uses password accounts, username-only guest creation, and recovery
+with a user-defined hint and separately hashed recovery password. Registered
+users and guests receive random, server-revocable sessions remembered in the
+browser until logout or reset. Old username-only JWT sessions are no longer
+accepted. The legacy unauthenticated WebSocket and direct action routes are
+disabled; the current game UI uses authenticated HTTP polling. Keep the preview
+private until a separate production review and public DNS/TLS setup.
 
 Build both repositories locally. The server runs only the packaged API JAR and
 static React files, with a separate PostgreSQL database and memory limits.
@@ -18,7 +21,7 @@ bash deploy/build-preview.sh /tmp/village-preview-release.tar.gz
 The archive contains only the packaged application, static UI, Compose
 configuration, and source revision manifest. Extract it into the server's
 private Village deployment directory. Set random secret values in the server
-only; both `VILLAGE_DB_PASSWORD` and `VILLAGE_JWT_SECRET` are required.
+only; `VILLAGE_DB_PASSWORD` is required.
 Use the same values on subsequent releases. Keep the .env file with mode 600.
 
 ```sh

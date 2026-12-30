@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +26,19 @@ public class User {
     private String email;
     @JsonIgnore
     private String password;
+    @JsonIgnore
+    private String recoveryHint;
+    @JsonIgnore
+    private String recoveryHash;
+    @JsonIgnore
+    private Integer loginFailures;
+    @JsonIgnore
+    private Instant loginBlockedUntil;
+    @JsonIgnore
+    private Integer recoveryFailures;
+    @JsonIgnore
+    private Instant recoveryBlockedUntil;
+    private Boolean guest;
     private String avatarUrl;
     private Boolean isAdmin;
     private Integer wins;

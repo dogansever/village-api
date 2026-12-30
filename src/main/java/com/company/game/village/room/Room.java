@@ -1,6 +1,8 @@
 package com.company.game.village.room;
 
 import com.company.game.village.user.User;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.SQLDelete;
@@ -58,7 +60,13 @@ public class Room {
     @Column(nullable = true)
     private Long finishedAt;
 
+    @JsonIgnore
     private String joinKey;
+
+    @JsonProperty("locked")
+    public boolean isLocked() {
+        return joinKey != null && !joinKey.isBlank();
+    }
 
     @Builder.Default
     private Boolean deleted = false;

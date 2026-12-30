@@ -25,11 +25,11 @@ public class StartGameLoop {
     public void start() {
         String sessionId = UUID.randomUUID().toString().substring(0, 4);
         // Oyuncular
-        User u1 = userService.register("Alice" + sessionId, "alice@test.com" + sessionId, "1234", false);
-        User u2 = userService.register("Bob" + sessionId, "bob@test.com" + sessionId, "1234", false);
-        User u3 = userService.register("Charlie" + sessionId, "charlie@test.com" + sessionId, "1234", false);
-        User u4 = userService.register("David" + sessionId, "david@test.com" + sessionId, "1234", false);
-        User u5 = userService.register("Eve" + sessionId, "eve@test.com" + sessionId, "1234", false);
+        User u1 = userService.requireUser(userService.guest("Alice" + sessionId).token());
+        User u2 = userService.requireUser(userService.guest("Bob" + sessionId).token());
+        User u3 = userService.requireUser(userService.guest("Charlie" + sessionId).token());
+        User u4 = userService.requireUser(userService.guest("David" + sessionId).token());
+        User u5 = userService.requireUser(userService.guest("Eve" + sessionId).token());
 
         // 2️⃣ Oda oluştur
         Room room = roomService.createRoom("Oda" + sessionId, 15, null, u1);

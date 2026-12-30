@@ -27,7 +27,6 @@ services:
       VILLAGE_DB_URL: jdbc:postgresql://db:5432/village
       VILLAGE_DB_USER: village
       VILLAGE_DB_PASSWORD: ${VILLAGE_DB_PASSWORD:?Set database password}
-      VILLAGE_JWT_SECRET: ${VILLAGE_JWT_SECRET:?Set JWT secret}
       JAVA_TOOL_OPTIONS: -Xms64m -Xmx192m -XX:ActiveProcessorCount=2 -Xss512k
     networks:
       - internal

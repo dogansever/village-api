@@ -5,6 +5,8 @@ import com.company.game.village.user.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -31,7 +33,7 @@ public class RoomController {
             @PathVariable String username,
             @RequestHeader("Authorization") String authHeader) {
         String token = authHeader.replace("Bearer ", "");
-        User user = userService.getUserFromToken(token);
+        User user = userService.requireUser(token);
         String admin = user.getUsername();
         roomService.kickPlayer(roomId, admin, username);
         return ResponseEntity.ok("Player kicked from room");
@@ -42,7 +44,7 @@ public class RoomController {
     public ResponseEntity<Void> deleteRoom(@PathVariable UUID roomId,
                                            @RequestHeader("Authorization") String authHeader) {
         String token = authHeader.replace("Bearer ", "");
-        User user = userService.getUserFromToken(token);
+        User user = userService.requireUser(token);
         roomService.deleteRoom(roomId, user);
         return ResponseEntity.noContent().build();
     }
@@ -52,14 +54,17 @@ public class RoomController {
                                             @RequestHeader("Authorization") String authHeader,
                                             @RequestBody PhaseRequest request) {
         String token = authHeader.replace("Bearer ", "");
-        User user = userService.getUserFromToken(token);
+        User user = userService.requireUser(token);
         if (user == null) return ResponseEntity.status(401).build();
         String username = user.getUsername();
+        Room owned = roomService.getRoom(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!owned.getOwner().getId().equals(user.getId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         Room room = roomService.changePhase(id, request.getPhase());
         room.getPlayers().forEach(rp -> {
             if (!rp.getUser().getUsername().equals(username) && rp.isAlive() && room.getCurrentPhase() != ENDED) {
                 rp.setRole(null);
                 rp.getMessages().clear();
+                rp.getMessagesOld().clear();
             }
         });
         return ResponseEntity.ok(room);
@@ -72,7 +77,7 @@ public class RoomController {
             @RequestHeader("Authorization") String authHeader) {
 
         String token = authHeader.replace("Bearer ", "");
-        User user = userService.getUserFromToken(token);
+        User user = userService.requireUser(token);
         if (user == null) return ResponseEntity.status(401).build();
         String username = user.getUsername();
 
@@ -81,6 +86,7 @@ public class RoomController {
             if (!rp.getUser().getUsername().equals(username) && rp.isAlive() && room.getCurrentPhase() != ENDED) {
                 rp.setRole(null);
                 rp.getMessages().clear();
+                rp.getMessagesOld().clear();
             }
         });
         return ResponseEntity.ok(room);
@@ -90,12 +96,13 @@ public class RoomController {
     public ResponseEntity<Room> getRoomById(@PathVariable UUID id,
                                             @RequestHeader("Authorization") String authHeader) {
         String token = authHeader.replace("Bearer ", "");
-        User user = userService.getUserFromToken(token);
+        User user = userService.requireUser(token);
         if (user == null) return ResponseEntity.status(401).build();
         String username = user.getUsername();
         Optional<Room> roomOpt = roomService.getRoom(id);
         if (roomOpt.isEmpty()) return ResponseEntity.notFound().build();
         Room room = roomOpt.get();
+        if (!roomPlayerService.isPlayerInRoom(room, user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
 
         // Ensure the current player's RoomPlayer is the first element in the players list
         if (room.getPlayers() != null) {
@@ -132,6 +139,7 @@ public class RoomController {
                 if (!rp.getUser().getUsername().equals(username) && rp.isAlive() && room.getCurrentPhase() != ENDED) {
                     rp.setRole(null);
                     rp.getMessages().clear();
+                rp.getMessagesOld().clear();
                 }
             });
         }
@@ -147,6 +155,7 @@ public class RoomController {
                 .forEach(roomPlayer -> {
                     roomPlayer.setRole(null);
                     roomPlayer.getMessages().clear();
+                    roomPlayer.getMessagesOld().clear();
                 }));
         return ResponseEntity.ok(rooms);
     }
@@ -155,7 +164,7 @@ public class RoomController {
     public ResponseEntity<Room> create(@RequestBody Map<String, Object> body,
                                        @RequestHeader("Authorization") String token) {
 
-        User user = userService.getUserFromToken(token);
+        User user = userService.requireUser(token);
         if (user == null) return ResponseEntity.status(401).body(null);
 
         return ResponseEntity.ok(roomService.createRoom(
@@ -172,7 +181,7 @@ public class RoomController {
             @RequestParam(required = false) String key,
             @RequestHeader("Authorization") String token) {
 
-        User user = userService.getUserFromToken(token);
+        User user = userService.requireUser(token);
         if (user == null)
             throw new RuntimeException("Bilinmeyen kullanıcı");
 
@@ -193,7 +202,10 @@ public class RoomController {
     }
 
     @GetMapping("/{roomId}/players")
-    public ResponseEntity<List<RoomPlayer>> players(@PathVariable UUID roomId) {
-        return ResponseEntity.ok(roomService.getPlayers(roomId));
+    public ResponseEntity<List<RoomPlayer>> players(@PathVariable UUID roomId,
+                                                      @RequestHeader("Authorization") String token) {
+        var response = getRoomById(roomId, token);
+        return response.getBody() == null ? ResponseEntity.notFound().build()
+                : ResponseEntity.ok(response.getBody().getPlayers());
     }
 }
