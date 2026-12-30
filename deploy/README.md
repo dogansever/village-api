@@ -1,7 +1,7 @@
 # Village private preview
 
 The preview uses password accounts, username-only guest creation, and recovery
-with a user-defined hint and separately hashed recovery password. Registered
+with a user-defined hint and separately hashed recovery answer (entered as plain text with autofill disabled). Registered
 users and guests receive random, server-revocable sessions remembered in the
 browser until logout or reset. Old username-only JWT sessions are no longer
 accepted. The legacy unauthenticated WebSocket and direct action routes are

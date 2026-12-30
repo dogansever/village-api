@@ -170,7 +170,7 @@ public class UserService {
 
     private static void validateCredentials(String password, String hint, String recoveryPassword) {
         validateSecret(password, "Parola");
-        validateSecret(recoveryPassword, "Kurtarma parolası");
+        validateSecret(recoveryPassword, "Kurtarma cevabı");
         if (hint == null || hint.isBlank() || hint.strip().length() > 160)
             throw failure(HttpStatus.BAD_REQUEST, "1–160 karakterlik kurtarma ipucu girin.");
         if (password.equals(recoveryPassword) || hint.contains(password) || hint.contains(recoveryPassword))
@@ -205,7 +205,7 @@ public class UserService {
     }
 
     private static ResponseStatusException invalidLogin() { return failure(HttpStatus.UNAUTHORIZED, "Kullanıcı adı veya parola yanlış."); }
-    private static ResponseStatusException invalidRecovery() { return failure(HttpStatus.UNAUTHORIZED, "Kurtarma parolası yanlış."); }
+    private static ResponseStatusException invalidRecovery() { return failure(HttpStatus.UNAUTHORIZED, "Kurtarma cevabı yanlış."); }
     private static ResponseStatusException locked() { return failure(HttpStatus.TOO_MANY_REQUESTS, "Çok sayıda yanlış deneme. 15 dakika sonra tekrar deneyin."); }
     private static ResponseStatusException unauthorized() { return failure(HttpStatus.UNAUTHORIZED, "Oturum bulunamadı."); }
     private static ResponseStatusException failure(HttpStatus status, String message) { return new ResponseStatusException(status, message); }
